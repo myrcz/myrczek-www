@@ -105,7 +105,7 @@
   // Na stronie EN: document.documentElement.lang === 'en' wystarczy (jest w myrczek_en.html)
   var LANG = params.get('lang') === 'en' || document.documentElement.lang === 'en' ? 'en' : 'pl';
   var DEMO = params.has('demo') || API_KEY.indexOf('WKLEJ') === 0;
-  var CACHE_KEY = 'myrczek_koncerty_v2';
+  var CACHE_KEY = 'myrczek_koncerty_v3';
 
   var T = {
     pl: { label: 'Koncerty', title: 'Najbliższe <em>koncerty</em>', loading: 'Wczytywanie…',
@@ -187,7 +187,7 @@
     var free = !tickets && !!www.tickets && /wolny|bezp[łl]atn|free/i.test(www.tickets);
 
     return {
-      date: date, time: time,
+      date: date, time: time, closed: closed, address: location ? clip(location) : null,
       title: clip(www.title || summary),
       title_en: www.title_en ? clip(www.title_en) : null,
       place: www.place ? clip(www.place) : (location ? clip(location) : null),
@@ -212,6 +212,7 @@
     var today = warsawParts(new Date().toISOString()).date;
     events = events.filter(function (g) { return g.date >= today; });
     box.innerHTML = '';
+    if (!DEMO) structuredData(events);
     if (!events.length) { var p = el('p', 'gig-empty'); p.innerHTML = T.empty; box.appendChild(p); return; }
 
     var month = new Intl.DateTimeFormat(T.locale, { month: 'short' });
@@ -270,6 +271,41 @@
       });
       box.appendChild(btn);
     }
+  }
+
+  // ---------- dane strukturalne dla Google (MusicEvent) ----------
+  // Tylko koncerty otwarte, z miejscem; zamknięte i bez miejsca pomijane.
+  function warsawOffset(day) {
+    try {
+      var t = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Warsaw', timeZoneName: 'longOffset' })
+        .formatToParts(new Date(day + 'T12:00:00Z')).filter(function (x) { return x.type === 'timeZoneName'; })[0].value;
+      var m = t.match(/([+-]\d{2}:\d{2})/); return m ? m[1] : '';
+    } catch (e) { return ''; }
+  }
+  function structuredData(events) {
+    var old = document.getElementById('gigs-ld');
+    if (old) old.remove();
+    var list = events.filter(function (g) { return g.place && !g.closed; }).map(function (g) {
+      var e = {
+        '@context': 'https://schema.org',
+        '@type': 'MusicEvent',
+        name: (LANG === 'en' && g.title_en) ? g.title_en : g.title,
+        startDate: g.time ? g.date + 'T' + g.time + ':00' + warsawOffset(g.date) : g.date,
+        eventStatus: 'https://schema.org/EventScheduled',
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        location: { '@type': 'Place', name: g.place, address: g.address || g.place },
+        performer: { '@type': 'Person', '@id': 'https://myrczek.com/#person', name: 'Wojciech Myrczek', url: 'https://myrczek.com/' },
+        image: ['https://myrczek.com/img/photo_01.jpg']
+      };
+      if (safeUrl(g.tickets)) e.offers = { '@type': 'Offer', url: g.tickets };
+      else if (g.free) e.offers = { '@type': 'Offer', price: '0', priceCurrency: 'PLN' };
+      return e;
+    });
+    if (!list.length) return;
+    var sc = document.createElement('script');
+    sc.type = 'application/ld+json'; sc.id = 'gigs-ld';
+    sc.textContent = JSON.stringify(list);
+    document.head.appendChild(sc);
   }
 
   // ---------- kopia awaryjna w przeglądarce ----------
