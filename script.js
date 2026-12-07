@@ -91,6 +91,24 @@
       .catch(() => {});
   });
 
+// ===== SPOTIFY: odtwarzacze wczytywane w tle zaraz po załadowaniu strony =====
+// (strona startuje szybko, a gdy ktoś przewinie do „Słuchaj”, odtwarzacze są już gotowe)
+(function () {
+  var started = false;
+  function startSpotify() {
+    if (started) return; started = true;
+    document.querySelectorAll('iframe[data-src]').forEach(function (f) { f.src = f.getAttribute('data-src'); });
+  }
+  function later() { setTimeout(startSpotify, 800); }
+  if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+  // gdyby ktoś szybko przewinął do sekcji muzyki — od razu
+  if ('IntersectionObserver' in window) {
+    var music = document.getElementById('music');
+    if (music) new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { startSpotify(); o.disconnect(); } },
+      { rootMargin: '800px 0px' }).observe(music);
+  } else { startSpotify(); }
+})();
+
 // ===== KONCERTY (kalendarz Google „KONCERTY PUBLICZNE”) =====
 (function () {
   // ============ USTAWIENIA ============
