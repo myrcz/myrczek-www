@@ -350,6 +350,7 @@
     .catch(function (err) {
       var copy = loadCopy();
       setInfo('błąd (' + err.message + ')' + (copy ? ' — pokazuję ostatnią kopię' : ''));
-      render(copy || []);
+      // brak danych i brak kopii → zostaje lista wpisana w stronę (jeśli jest)
+      if (copy) render(copy); else if (!box.querySelector('.gig')) render([]);
     });
 })();
