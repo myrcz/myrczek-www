@@ -12,11 +12,11 @@ CALENDAR_ID = 'ce738138ab9576f222a610dd684a39f2cf4f4e21b5fc6b4bd35888a1f10fd266@
 VISIBLE, MAX_EVENTS = 6, 30
 WAW = ZoneInfo('Europe/Warsaw')
 T = {
-    'pl': dict(tickets='Bilety', free='Wstęp wolny', info='Organizator', map='mapa',
+    'pl': dict(tickets='Bilety', free='Wstęp wolny', info='Organizator', map='mapa', soldout='wyprzedane', price='od %s zł',
                empty='Nowe terminy wkrótce. Zaproszenia i booking: <a href="mailto:myrczek.office@gmail.com">myrczek.office@gmail.com</a>',
                months='sty lut mar kwi maj cze lip sie wrz paź lis gru'.split(),
                days='poniedziałek wtorek środa czwartek piątek sobota niedziela'.split()),
-    'en': dict(tickets='Tickets', free='Free entry', info='Organiser', map='map',
+    'en': dict(tickets='Tickets', free='Free entry', info='Organiser', map='map', soldout='sold out', price='from PLN %s',
                empty='New dates coming soon. Booking: <a href="mailto:myrczek.office@gmail.com">myrczek.office@gmail.com</a>',
                months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(),
                days='Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split()),
@@ -42,13 +42,14 @@ def desc_to_text(s):
     return re.sub(r'https://www\.google\.com/url\?q=([^&\s]+)\S*', lambda m: urllib.parse.unquote(m.group(1)), t)
 
 KEYS = {'': 'title', 'en': 'title_en', 'miejsce': 'place', 'place': 'place', 'godzina': 'time', 'time': 'time',
-        'bilety': 'tickets', 'tickets': 'tickets', 'organizator': 'info', 'organizer': 'info', 'info': 'info'}
+        'bilety': 'tickets', 'tickets': 'tickets', 'organizator': 'info', 'organizer': 'info', 'info': 'info',
+        'cena': 'price', 'price': 'price', 'organizator nazwa': 'org', 'organizer name': 'org'}
 def www_lines(text):
     out = {}
     for l in text.split('\n'):
-        m = re.match(r'^\s*WWW(?:\s+(EN|miejsce|place|godzina|time|bilety|tickets|organizator|organizer|info))?\s*:\s*(.+?)\s*$', l, re.I)
+        m = re.match(r'^\s*WWW(?:\s+(EN|miejsce|place|godzina|time|bilety|tickets|cena|price|organizator\s+nazwa|organizer\s+name|organizator|organizer|info))?\s*:\s*(.+?)\s*$', l, re.I)
         if m:
-            k = KEYS[(m.group(1) or '').lower()]
+            k = KEYS[re.sub(r'\s+', ' ', (m.group(1) or '').lower())]
             out.setdefault(k, m.group(2))
     return out
 
@@ -72,17 +73,26 @@ def to_public(ev):
     closed = bool(re.search(r'zamkni[eę]t|private event', summary + ' ' + (www.get('title') or ''), re.I))
     tickets = www['tickets'] if is_url(www.get('tickets')) else None
     free = not tickets and bool(www.get('tickets')) and bool(re.search(r'wolny|bezp[łl]atn|free', www['tickets'], re.I))
+    # „WWW cena: 90–141,50 zł” → najniższa cena; „WWW cena: wyprzedane” → wyprzedane
+    pr = www.get('price') or ''
+    nums = [float(x.replace(',', '.')) for x in re.findall(r'\d+(?:[.,]\d{1,2})?', pr)]
+    soldout = bool(re.search(r'wyprzed|sold\s*out', pr, re.I))
     return dict(date=date, time=time, closed=closed, address=clip(loc) if loc else None,
                 title=clip(www.get('title') or summary), title_en=clip(www['title_en']) if www.get('title_en') else None,
                 place=clip(www['place']) if www.get('place') else (clip(loc) if loc else None),
                 map=('https://www.google.com/maps/search/?api=1&query=' + urllib.parse.quote(loc)) if (not closed and re.search(r'\d', loc)) else None,
-                tickets=tickets, free=free, info=www['info'] if is_url(www.get('info')) else None)
+                tickets=tickets, free=free, info=www['info'] if is_url(www.get('info')) else None,
+                price=min(nums) if nums else None, soldout=soldout, org=clip(www['org']) if www.get('org') else None)
 
 def offset(day):
     return datetime.fromisoformat(day + 'T12:00').replace(tzinfo=WAW).strftime('%z')[:3] + ':' + \
            datetime.fromisoformat(day + 'T12:00').replace(tzinfo=WAW).strftime('%z')[3:]
 
 def esc(s): return html.escape(s, quote=True)
+
+def money(v, lang):
+    s = ('%d' % v) if v == int(v) else ('%.2f' % v)
+    return s.replace('.', ',') if lang == 'pl' else s
 
 def render_list(events, lang):
     t = T[lang]
@@ -95,6 +105,8 @@ def render_list(events, lang):
         title = g['title_en'] if lang == 'en' and g['title_en'] else g['title']
         meta = [esc(wd + (', ' + g['time'] if g['time'] else ''))]
         if g['place']: meta.append(esc(g['place']))
+        if g.get('soldout'): meta.append(esc(t['soldout']))
+        elif g.get('price') is not None and not g['free']: meta.append(esc(t['price'] % money(g['price'], lang)))
         meta_html = '<span class="sep">·</span>'.join(meta)
         if g['map']: meta_html += '<span class="sep">·</span><a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(g['map']), t['map'])
         act = ''
@@ -122,9 +134,19 @@ def render_ld(events, lang):
              'image': ['https://myrczek.com/img/wojciech-myrczek.jpg']}
         e['description'] = ('Concert: %s. Featuring Wojciech Myrczek, jazz vocalist. %s.' if lang == 'en'
                             else 'Koncert: %s. Wystąpi Wojciech Myrczek, wokalista jazzowy. %s.') % (e['name'], g['place'])
-        if g['info']: e['organizer'] = {'@type': 'Organization', 'url': g['info']}
-        if g['tickets']: e['offers'] = {'@type': 'Offer', 'url': g['tickets']}
-        elif g['free']: e['offers'] = {'@type': 'Offer', 'price': '0', 'priceCurrency': 'PLN'}
+        if g['info'] or g.get('org'):
+            e['organizer'] = {'@type': 'Organization'}
+            if g.get('org'): e['organizer']['name'] = g['org']
+            if g['info']: e['organizer']['url'] = g['info']
+        off = None
+        if g['tickets']:
+            off = {'@type': 'Offer', 'url': g['tickets']}
+            if g.get('price') is not None: off.update(price='%.2f' % g['price'], priceCurrency='PLN')
+        elif g['free']:
+            off = {'@type': 'Offer', 'price': '0', 'priceCurrency': 'PLN', 'url': g['info'] or 'https://myrczek.com/'}
+        if off:
+            off['availability'] = 'https://schema.org/SoldOut' if g.get('soldout') else 'https://schema.org/InStock'
+            e['offers'] = off
         out.append(e)
     if not out: return ''
     return '<script type="application/ld+json" id="gigs-ld">' + json.dumps(out, ensure_ascii=False).replace('</', '<\\/') + '</script>'

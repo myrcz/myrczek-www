@@ -125,15 +125,17 @@
   // Na stronie EN: document.documentElement.lang === 'en' wystarczy (jest w myrczek_en.html)
   var LANG = params.get('lang') === 'en' || document.documentElement.lang === 'en' ? 'en' : 'pl';
   var DEMO = params.has('demo') || API_KEY.indexOf('WKLEJ') === 0;
-  var CACHE_KEY = 'myrczek_koncerty_v3';
+  var CACHE_KEY = 'myrczek_koncerty_v4';
 
   var T = {
     pl: { label: 'Koncerty', title: 'Najbliższe <em>koncerty</em>', loading: 'Wczytywanie…',
           tickets: 'Bilety', free: 'Wstęp wolny', info: 'Organizator', map: 'mapa', more: 'Wszystkie terminy',
+          soldout: 'wyprzedane', price: function (v) { return 'od ' + v + ' zł'; },
           empty: 'Nowe terminy wkrótce. Zaproszenia i booking: <a href="mailto:myrczek.office@gmail.com">myrczek.office@gmail.com</a>',
           locale: 'pl-PL' },
     en: { label: 'Concerts', title: 'Upcoming <em>concerts</em>', loading: 'Loading…',
           tickets: 'Tickets', free: 'Free entry', info: 'Organiser', map: 'map', more: 'All dates',
+          soldout: 'sold out', price: function (v) { return 'from PLN ' + v; },
           empty: 'New dates coming soon. Booking: <a href="mailto:myrczek.office@gmail.com">myrczek.office@gmail.com</a>',
           locale: 'en-GB' }
   }[LANG];
@@ -165,11 +167,12 @@
   function wwwLines(text) {
     var map = { '': 'title', en: 'title_en', miejsce: 'place', place: 'place',
                 godzina: 'time', time: 'time', bilety: 'tickets', tickets: 'tickets',
-                organizator: 'info', organizer: 'info', info: 'info' };
+                organizator: 'info', organizer: 'info', info: 'info',
+                cena: 'price', price: 'price', 'organizator nazwa': 'org', 'organizer name': 'org' };
     var out = {};
     text.split('\n').forEach(function (l) {
-      var m = l.match(/^\s*WWW(?:\s+(EN|miejsce|place|godzina|time|bilety|tickets|organizator|organizer|info))?\s*:\s*(.+?)\s*$/i);
-      if (m) { var k = map[(m[1] || '').toLowerCase()]; if (!(k in out)) out[k] = m[2]; }
+      var m = l.match(/^\s*WWW(?:\s+(EN|miejsce|place|godzina|time|bilety|tickets|cena|price|organizator\s+nazwa|organizer\s+name|organizator|organizer|info))?\s*:\s*(.+?)\s*$/i);
+      if (m) { var k = map[(m[1] || '').toLowerCase().replace(/\s+/g, ' ')]; if (!(k in out)) out[k] = m[2]; }
     });
     return out;
   }
@@ -205,6 +208,9 @@
     if (www.tickets && /^https?:\/\/\S+$/i.test(www.tickets)) tickets = www.tickets;
     // „WWW bilety: wstęp wolny” (także: wolny, bezpłatny, free) → napis zamiast przycisku
     var free = !tickets && !!www.tickets && /wolny|bezp[łl]atn|free/i.test(www.tickets);
+    // „WWW cena: 90–141,50 zł” → najniższa cena; „WWW cena: wyprzedane” → wyprzedane
+    var pr = www.price || '';
+    var nums = (pr.match(/\d+(?:[.,]\d{1,2})?/g) || []).map(function (x) { return parseFloat(x.replace(',', '.')); });
 
     return {
       date: date, time: time, closed: closed, address: location ? clip(location) : null,
@@ -214,7 +220,10 @@
       map: mapOk ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location) : null,
       tickets: tickets,
       free: free,
-      info: (www.info && /^https?:\/\/\S+$/i.test(www.info)) ? www.info : null
+      info: (www.info && /^https?:\/\/\S+$/i.test(www.info)) ? www.info : null,
+      price: nums.length ? Math.min.apply(null, nums) : null,
+      soldout: /wyprzed|sold\s*out/i.test(pr),
+      org: www.org ? clip(www.org) : null
     };
   }
 
@@ -227,6 +236,10 @@
     return e;
   }
   function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+  function money(v) {
+    var s = v === Math.floor(v) ? String(v) : v.toFixed(2);
+    return LANG === 'pl' ? s.replace('.', ',') : s;
+  }
 
   function render(events) {
     var today = warsawParts(new Date().toISOString()).date;
@@ -255,6 +268,8 @@
       var meta = el('div', 'gig-meta');
       var bits = [weekday.format(d) + (g.time ? ', ' + g.time : '')];
       if (g.place) bits.push(g.place);
+      if (g.soldout) bits.push(T.soldout);
+      else if (g.price != null && !g.free) bits.push(T.price(money(g.price)));
       bits.forEach(function (b, k) {
         if (k) meta.appendChild(el('span', 'sep', '·'));
         meta.appendChild(document.createTextNode(b));
@@ -318,9 +333,22 @@
         image: ['https://myrczek.com/img/wojciech-myrczek.jpg']
       };
       e.description = (LANG === 'en' ? 'Concert: ' : 'Koncert: ') + e.name + (LANG === 'en' ? '. Featuring Wojciech Myrczek, jazz vocalist. ' : '. Wystąpi Wojciech Myrczek, wokalista jazzowy. ') + g.place + '.';
-      if (safeUrl(g.info)) e.organizer = { '@type': 'Organization', url: g.info };
-      if (safeUrl(g.tickets)) e.offers = { '@type': 'Offer', url: g.tickets };
-      else if (g.free) e.offers = { '@type': 'Offer', price: '0', priceCurrency: 'PLN' };
+      if (safeUrl(g.info) || g.org) {
+        e.organizer = { '@type': 'Organization' };
+        if (g.org) e.organizer.name = g.org;
+        if (safeUrl(g.info)) e.organizer.url = g.info;
+      }
+      var off = null;
+      if (safeUrl(g.tickets)) {
+        off = { '@type': 'Offer', url: g.tickets };
+        if (g.price != null) { off.price = g.price.toFixed(2); off.priceCurrency = 'PLN'; }
+      } else if (g.free) {
+        off = { '@type': 'Offer', price: '0', priceCurrency: 'PLN', url: safeUrl(g.info) || 'https://myrczek.com/' };
+      }
+      if (off) {
+        off.availability = g.soldout ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock';
+        e.offers = off;
+      }
       return e;
     });
     if (!list.length) return;
