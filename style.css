@@ -493,6 +493,7 @@ section { padding: 120px 60px; }
 }
 .stat-num {
   font-family: 'Cormorant Garamond', serif;
+  font-variant-numeric: lining-nums;
   font-size: 3rem;
   font-weight: 300;
   color: var(--gold-light);
