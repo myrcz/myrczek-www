@@ -120,6 +120,9 @@ def render_ld(events, lang):
              'location': {'@type': 'Place', 'name': g['place'], 'address': g['address'] or g['place']},
              'performer': {'@type': 'Person', '@id': 'https://myrczek.com/#person', 'name': 'Wojciech Myrczek', 'url': 'https://myrczek.com/'},
              'image': ['https://myrczek.com/img/photo_01.jpg']}
+        e['description'] = ('Concert: %s. Featuring Wojciech Myrczek, jazz vocalist. %s.' if lang == 'en'
+                            else 'Koncert: %s. Wystąpi Wojciech Myrczek, wokalista jazzowy. %s.') % (e['name'], g['place'])
+        if g['info']: e['organizer'] = {'@type': 'Organization', 'url': g['info']}
         if g['tickets']: e['offers'] = {'@type': 'Offer', 'url': g['tickets']}
         elif g['free']: e['offers'] = {'@type': 'Offer', 'price': '0', 'priceCurrency': 'PLN'}
         out.append(e)
