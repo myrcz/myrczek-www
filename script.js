@@ -313,7 +313,7 @@
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
         location: { '@type': 'Place', name: g.place, address: g.address || g.place },
         performer: { '@type': 'Person', '@id': 'https://myrczek.com/#person', name: 'Wojciech Myrczek', url: 'https://myrczek.com/' },
-        image: ['https://myrczek.com/img/photo_01.jpg']
+        image: ['https://myrczek.com/img/wojciech-myrczek.jpg']
       };
       e.description = (LANG === 'en' ? 'Concert: ' : 'Koncert: ') + e.name + (LANG === 'en' ? '. Featuring Wojciech Myrczek, jazz vocalist. ' : '. Wystąpi Wojciech Myrczek, wokalista jazzowy. ') + g.place + '.';
       if (safeUrl(g.info)) e.organizer = { '@type': 'Organization', url: g.info };

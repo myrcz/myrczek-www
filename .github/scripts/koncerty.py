@@ -119,7 +119,7 @@ def render_ld(events, lang):
              'eventAttendanceMode': 'https://schema.org/OfflineEventAttendanceMode',
              'location': {'@type': 'Place', 'name': g['place'], 'address': g['address'] or g['place']},
              'performer': {'@type': 'Person', '@id': 'https://myrczek.com/#person', 'name': 'Wojciech Myrczek', 'url': 'https://myrczek.com/'},
-             'image': ['https://myrczek.com/img/photo_01.jpg']}
+             'image': ['https://myrczek.com/img/wojciech-myrczek.jpg']}
         e['description'] = ('Concert: %s. Featuring Wojciech Myrczek, jazz vocalist. %s.' if lang == 'en'
                             else 'Koncert: %s. Wystąpi Wojciech Myrczek, wokalista jazzowy. %s.') % (e['name'], g['place'])
         if g['info']: e['organizer'] = {'@type': 'Organization', 'url': g['info']}
