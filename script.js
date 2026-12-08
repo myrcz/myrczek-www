@@ -2,20 +2,22 @@
   // Mobile menu
   const hamburger = document.getElementById('hamburger');
   const mobileMenu = document.getElementById('mobileMenu');
+  const closeMenu = () => {
+    hamburger.classList.remove('open');
+    mobileMenu.style.display = 'none';
+    mobileMenu.classList.remove('open');
+    document.body.style.overflow = '';
+  };
   hamburger.addEventListener('click', () => {
     const open = hamburger.classList.toggle('open');
     mobileMenu.style.display = open ? 'flex' : 'none';
     requestAnimationFrame(() => { if (open) mobileMenu.classList.add('open'); });
     document.body.style.overflow = open ? 'hidden' : '';
   });
-  document.querySelectorAll('.mobile-link').forEach(link => {
-    link.addEventListener('click', () => {
-      hamburger.classList.remove('open');
-      mobileMenu.style.display = 'none';
-      mobileMenu.classList.remove('open');
-      document.body.style.overflow = '';
-    });
-  });
+  document.querySelectorAll('.mobile-link').forEach(link => link.addEventListener('click', closeMenu));
+  const mobileClose = document.getElementById('mobileClose');
+  if (mobileClose) mobileClose.addEventListener('click', closeMenu);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && hamburger.classList.contains('open')) closeMenu(); });
 
   // Gallery drag scroll
   const strip = document.getElementById('galleryStrip');
