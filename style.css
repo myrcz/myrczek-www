@@ -475,6 +475,27 @@ section { padding: 120px 60px; }
   color: var(--cream);
   font-style: italic;
 }
+.bio-quote {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  font-weight: 300;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--cream);
+  border-left: 1px solid var(--gold);
+  padding: 4px 0 4px 24px;
+  margin: 36px 0;
+}
+.bio-quote cite {
+  display: block;
+  font-family: 'Montserrat', sans-serif;
+  font-style: normal;
+  font-size: 0.62rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  margin-top: 14px;
+}
 .bio-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
