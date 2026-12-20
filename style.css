@@ -487,6 +487,12 @@ section { padding: 120px 60px; }
   margin: 8px 0 40px;
 }
 .bio-quote em { color: var(--gold-light); }
+.bio-quote-sm {
+  font-size: clamp(1.15rem, 1.6vw, 1.35rem);
+  color: var(--cream);
+  margin: 28px 0 36px;
+}
+.bio-quote-sm span { font-style: normal; }
 .bio-quote cite {
   display: block;
   font-family: 'Montserrat', sans-serif;
